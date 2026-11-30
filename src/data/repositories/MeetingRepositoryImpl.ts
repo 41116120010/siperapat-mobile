@@ -59,7 +59,9 @@ export class MeetingRepositoryImpl implements IMeetingRepository {
     return true;
   }
 
-  getAgendaFormOptions() { return agendaApi.formOptions(); }
+  getAgendaFormOptions(options?: { agendaId?: number | string; includeUnits?: boolean }) {
+    return agendaApi.formOptions(options);
+  }
 
   async getUserCandidates(filters: { search?: string; unitId?: number; agendaId?: number | string } = {}) {
     const response = await userApi.candidates(filters);

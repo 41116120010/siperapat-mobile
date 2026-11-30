@@ -27,7 +27,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "permissions": [
-        "CAMERA"
+        "android.permission.CAMERA"
       ],
       "allowBackup": false,
       "predictiveBackGestureEnabled": false
@@ -67,6 +67,12 @@
         }
       ],
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8bca6e6d-1fc6-43ad-8b28-26ffb02a4bd8"
+      }
+    },
+    "owner": "daffiq"
   }
 }

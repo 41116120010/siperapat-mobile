@@ -1,5 +1,5 @@
 import { ASN, Meeting, Attendance, CreateEmployeeInput, Employee, UserOption } from '../entities/types';
-import { AgendaFilters, CreateAgendaDto, UpdateAgendaDto, UpdateMinutesDto, UploadFileRef } from '../../data/datasources/agendaApi';
+import { AgendaFilters, AgendaFormOptionsParams, CreateAgendaDto, UpdateAgendaDto, UpdateMinutesDto, UploadFileRef } from '../../data/datasources/agendaApi';
 import { ApiAgendaAttendanceSummary, ApiAgendaDto, ApiAttendanceHistorySummary, ApiDashboardDto, ApiUnitDto, ApiUserDto } from '../../data/datasources/apiTypes';
 
 export interface IAuthRepository {
@@ -23,7 +23,7 @@ export interface IMeetingRepository {
   deleteMeeting(id: string): Promise<boolean>;
   updateMinutes(id: string, minutes: UpdateMinutesDto): Promise<Meeting>;
   uploadSuratEdaran(id: string, suratEdaran: UploadFileRef, meetingContext?: UpdateAgendaDto): Promise<Meeting>;
-  getAgendaFormOptions(): Promise<{ users: ApiUserDto[]; units: ApiUnitDto[] }>;
+  getAgendaFormOptions(options?: AgendaFormOptionsParams): Promise<{ users: ApiUserDto[]; units: ApiUnitDto[] }>;
   getUserCandidates(filters?: { search?: string; unitId?: number; agendaId?: number | string }): Promise<{ users: UserOption[]; total: number }>;
 }
 

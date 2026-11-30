@@ -693,8 +693,11 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
     setPendingLeaderId(meeting.leaderId ? String(meeting.leaderId) : '');
     setPendingNotulisId(meeting.notulisId ? String(meeting.notulisId) : '');
     setIsRolesModalVisible(true);
-    if (!formOptions) {
-      void fetchAgendaFormOptions();
+    if (!formOptions || ((isAdministrator || isAdminUnit) && formOptions.units.length === 0)) {
+      void fetchAgendaFormOptions({
+        agendaId: meeting.id,
+        includeUnits: isAdministrator || isAdminUnit,
+      });
     }
   };
 
@@ -1026,7 +1029,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
       (meeting ? userCanManageStatus : canUpdate),
   );
   const canManageCircular = Boolean(
-    rawAgenda?.permissions?.can_manage_circular ?? userCanManageSuratEdaran ?? canUpdate,
+    rawAgenda?.permissions?.can_manage_circular ?? userCanManageSuratEdaran ?? false,
   );
   const canManageMinutesFlag = Boolean(
     rawAgenda?.permissions?.can_manage_minutes ??
@@ -1041,7 +1044,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
       0,
   );
   const canDelete = Boolean(
-    (rawAgenda?.permissions?.can_delete ?? userCanDelete ?? canUpdate) && attendeesTotal === 0,
+    (rawAgenda?.permissions?.can_delete ?? userCanDelete ?? false) && attendeesTotal === 0,
   );
 
   const statusLabelText = useMemo(() => {
@@ -1182,8 +1185,8 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                 </Pressable>
               ) : null}
 
-              {isAdminUnit && !isAdministrator ? (
-                canUpdate ? (
+              {!isAdministrator ? (
+                canManageCircular || isCreator || isHostUnit ? (
                   <View style={styles.capBadgeBlue}>
                     <ShieldCheck size={13} color={colors.infoText} strokeWidth={2} />
                     <Text style={styles.capBadgeBlueText}>Unit Penyelenggara</Text>
@@ -1195,14 +1198,14 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                       {isAppointedLeader ? 'Pimpinan Rapat Bertugas' : 'Notulis Rapat Bertugas'}
                     </Text>
                   </View>
-                ) : (
+                ) : isAdminUnit ? (
                   <View style={styles.capBadgeSlate}>
                     <Eye size={13} color={colors.onPrimaryContainer} strokeWidth={2} />
                     <Text style={styles.capBadgeSlateText}>
                       Mode Pemantauan (Unit Partisipan)
                     </Text>
                   </View>
-                )
+                ) : null
               ) : null}
             </View>
 

@@ -39,12 +39,13 @@ import { ReportsScreen } from '../screens/ReportsScreen';
 import { ReportDetailScreen } from '../screens/ReportDetailScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { GlobalFeedbackHost } from '../components/common/GlobalFeedbackHost';
+import { RoleAccessDenied } from '../components/common/RoleAccessDenied';
 import { PageTransitionOverlay } from '../components/transitions/PageTransitionOverlay';
 import { triggerPageTransition, useTransitionStore } from '../store/useTransitionStore';
 import { useFeedbackStore } from '../store/useFeedbackStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useMeetingStore } from '../store/useMeetingStore';
-import { canViewAdminMonitoring } from '../utils/permissionUtils';
+import { canEditMeeting, canViewAdminMonitoring } from '../utils/permissionUtils';
 
 export const rootNavigationRef = createNavigationContainerRef<RootStackParamList>();
 
@@ -532,13 +533,29 @@ export const AppNavigator: React.FC = () => {
       </Stack.Screen>
 
       <Stack.Screen name="EditMeeting">
-        {({ navigation, route }) => canManageMeetings ? (
-          <EditMeetingScreen
-            meetingId={route.params.meetingId}
-            onBack={() => safeGoBack(navigation, 'Monitoring')}
-            onSuccess={() => safeGoBack(navigation, 'Monitoring')}
-          />
-        ) : <RoleAccessDenied onBack={() => safeGoBack(navigation, 'MainTabs')} />}
+        {({ navigation, route }) => {
+          const meetingStore = useMeetingStore.getState();
+          const targetMeeting =
+            meetingStore.meetings.find((m) => String(m.id) === String(route.params.meetingId)) ??
+            meetingStore.dashboardMeetings.find(
+              (m) => String(m.id) === String(route.params.meetingId),
+            ) ??
+            (meetingStore.activeMeeting &&
+            String(meetingStore.activeMeeting.id) === String(route.params.meetingId)
+              ? meetingStore.activeMeeting
+              : undefined);
+          const canOpenEdit =
+            canManageMeetings || !targetMeeting || canEditMeeting(user, targetMeeting);
+          return canOpenEdit ? (
+            <EditMeetingScreen
+              meetingId={route.params.meetingId}
+              onBack={() => safeGoBack(navigation, 'Monitoring')}
+              onSuccess={() => safeGoBack(navigation, 'Monitoring')}
+            />
+          ) : (
+            <RoleAccessDenied onBack={() => safeGoBack(navigation, 'MainTabs')} />
+          );
+        }}
       </Stack.Screen>
 
       <Stack.Screen name="EmployeeDirectory">
@@ -687,21 +704,6 @@ export const AppNavigator: React.FC = () => {
   );
 };
 
-const RoleAccessDenied: React.FC<{ onBack: () => void; message?: string }> = ({
-  onBack,
-  message,
-}) => (
-  <View style={styles.deniedContainer}>
-    <Text style={styles.deniedTitle}>Akses tidak tersedia</Text>
-    <Text style={styles.deniedSubtitle}>
-      {message ?? 'Akun Anda tidak memiliki izin untuk membuka halaman ini.'}
-    </Text>
-    <Pressable onPress={onBack} accessibilityRole="button" style={styles.deniedButton}>
-      <Text style={styles.deniedButtonText}>Kembali</Text>
-    </Pressable>
-  </View>
-);
-
 const styles = StyleSheet.create({
   tabBar: {
     height: 62,
@@ -729,41 +731,5 @@ const styles = StyleSheet.create({
   },
   tabBarLabelActive: {
     fontFamily: fontFamilies.sansBold,
-  },
-  deniedContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-    backgroundColor: colors.background,
-  },
-  deniedTitle: {
-    ...typography.headlineSm,
-    fontFamily: fontFamilies.sansBold,
-    fontSize: 17,
-    color: colors.onSurface,
-    textAlign: 'center',
-  },
-  deniedSubtitle: {
-    ...typography.bodyMd,
-    fontSize: 13,
-    color: colors.onSurfaceVariant,
-    textAlign: 'center',
-    marginTop: spacing.sm,
-  },
-  deniedButton: {
-    marginTop: spacing.md + 4,
-    minHeight: MIN_TOUCH_TARGET,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: rounded.md,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deniedButtonText: {
-    ...typography.labelMd,
-    fontFamily: fontFamilies.sansBold,
-    color: colors.onPrimary,
   },
 });

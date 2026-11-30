@@ -1,8 +1,13 @@
 import { File } from 'expo-file-system';
 import { ApiBinaryResponse, ApiError, apiClient } from './apiClient';
-import { ApiAgendaDto, ApiAgendaPage, ApiDashboardDto, ApiEnvelope } from './apiTypes';
+import { ApiAgendaDto, ApiAgendaPage, ApiDashboardDto, ApiEnvelope, ApiUnitDto } from './apiTypes';
 import { userApi } from './userApi';
 import { requireApiBaseUrl, UPLOAD_TIMEOUT_MS } from '../../core/config/apiConfig';
+
+export interface AgendaFormOptionsParams {
+  agendaId?: number | string;
+  includeUnits?: boolean;
+}
 
 export type AgendaFilters = {
   status?: 'draft' | 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
@@ -274,9 +279,14 @@ export const agendaApi = {
     });
   },
   delete: (id: string | number) => apiClient.delete<ApiEnvelope<never>>(`/agendas/${encodeURIComponent(id)}`),
-  formOptions: async () => {
+  formOptions: async (options?: AgendaFormOptionsParams) => {
+    const candidateFilters = options?.agendaId !== undefined ? { agendaId: options.agendaId } : {};
+    if (options?.includeUnits === false) {
+      const candidatesRes = await userApi.candidates(candidateFilters);
+      return { users: candidatesRes.data, units: [] as ApiUnitDto[] };
+    }
     const [candidatesRes, unitsRes] = await Promise.all([
-      userApi.candidates(),
+      userApi.candidates(candidateFilters),
       userApi.units(1, undefined, 100, { all: true, status: 'active' }),
     ]);
     return { users: candidatesRes.data, units: unitsRes.data };

@@ -39,6 +39,7 @@ export interface MeetingPermissions {
   can_manage_minutes: boolean;
   can_manage_circular: boolean;
   can_manage_participants?: boolean;
+  can_edit_target_scope?: boolean;
   can_attend: boolean;
   can_export: boolean;
 }

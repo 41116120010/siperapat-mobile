@@ -43,7 +43,7 @@ interface MeetingState {
   addParticipants: (agendaId: string | number, userIds: number[]) => Promise<Meeting | null>;
   deleteMeeting: (id: string) => Promise<{ success: boolean; message?: string }>;
   fetchUserCandidates: (filters?: { search?: string; unitId?: number; agendaId?: number | string }) => Promise<{ users: UserOption[]; total: number } | null>;
-  fetchAgendaFormOptions: () => Promise<void>;
+  fetchAgendaFormOptions: (options?: { agendaId?: number | string; includeUnits?: boolean }) => Promise<void>;
   reset: () => void;
   clearError: () => void;
 }
@@ -261,9 +261,9 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
     }
   },
 
-  fetchAgendaFormOptions: async () => {
+  fetchAgendaFormOptions: async (options) => {
     set({ isFormOptionsLoading: true, error: null });
-    try { set({ formOptions: await repository.getAgendaFormOptions() }); }
+    try { set({ formOptions: await repository.getAgendaFormOptions(options) }); }
     catch (error) { set({ error: message(error, 'Gagal memuat pilihan pengguna dan unit.') }); }
     finally { set({ isFormOptionsLoading: false }); }
   },

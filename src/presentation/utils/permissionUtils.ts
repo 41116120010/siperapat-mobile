@@ -9,6 +9,27 @@ function isAdministratorRole(user: ASN): boolean {
   return (user.role ?? '').toLowerCase().trim() === 'administrator';
 }
 
+function isActiveAppointedLeader(user: ASN, meeting: Meeting): boolean {
+  const isScheduledOrOngoing =
+    meeting.rawStatus === 'scheduled' ||
+    meeting.rawStatus === 'ongoing' ||
+    meeting.status === 'upcoming' ||
+    meeting.status === 'ongoing';
+  if (!isScheduledOrOngoing) return false;
+  return meeting.leaderId != null && String(meeting.leaderId) === String(user.id);
+}
+
+function isOrganizer(user: ASN, meeting: Meeting): boolean {
+  if (isAdministratorRole(user)) return true;
+  if (meeting.creatorId != null && String(meeting.creatorId) === String(user.id)) return true;
+  return Boolean(
+    isAdminUnitRole(user) &&
+      user.unitId != null &&
+      meeting.creatorUnitId != null &&
+      meeting.creatorUnitId === user.unitId,
+  );
+}
+
 function isAppointedDuringSession(user: ASN, meeting: Meeting): boolean {
   const isOngoing = meeting.rawStatus === 'ongoing' || meeting.status === 'ongoing';
   if (!isOngoing) return false;
@@ -21,7 +42,7 @@ function isAppointedDuringSession(user: ASN, meeting: Meeting): boolean {
 
 /**
  * Checks whether the current user is authorized to delete a meeting agenda.
- * Mirrors backend AgendaPolicy::delete.
+ * Mirrors backend AgendaPolicy::delete (organizers only).
  */
 export function canDeleteMeeting(user: ASN | null, meeting: Meeting | null): boolean {
   if (!user || !meeting) return false;
@@ -29,27 +50,7 @@ export function canDeleteMeeting(user: ASN | null, meeting: Meeting | null): boo
     return meeting.permissions.can_delete;
   }
 
-  if (isAdministratorRole(user)) {
-    return true;
-  }
-
-  if (isAdminUnitRole(user)) {
-    if (meeting.creatorId && String(meeting.creatorId) === String(user.id)) {
-      return true;
-    }
-
-    if (user.unitId) {
-      if (meeting.creatorUnitId && meeting.creatorUnitId === user.unitId) {
-        return true;
-      }
-
-      if (!meeting.isAllUnits && meeting.unitIds && meeting.unitIds.includes(user.unitId)) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return isOrganizer(user, meeting);
 }
 
 /**
@@ -62,25 +63,14 @@ export function canEditMeeting(user: ASN | null, meeting: Meeting | null): boole
     return meeting.permissions.can_update;
   }
 
-  if (isAdministratorRole(user)) return true;
-
-  if (isAdminUnitRole(user)) {
-    if (meeting.creatorId && String(meeting.creatorId) === String(user.id)) return true;
-    if (user.unitId && meeting.creatorUnitId && meeting.creatorUnitId === user.unitId) return true;
-    const isOngoing = meeting.rawStatus === 'ongoing' || meeting.status === 'ongoing';
-    if (isOngoing && meeting.leaderId != null && String(meeting.leaderId) === String(user.id)) {
-      return true;
-    }
-  }
-
-  return false;
+  return isOrganizer(user, meeting) || isActiveAppointedLeader(user, meeting);
 }
 
 /**
  * Checks whether the current user is authorized to manage a meeting's status
  * (publish, start, complete, reopen, cancel).
  * Mirrors backend AgendaPolicy::manageStatus (Administrator, organizing Admin Unit,
- * or appointed Pimpinan Rapat while ongoing — excludes Notulis).
+ * or appointed Pimpinan Rapat while scheduled/ongoing — excludes Notulis).
  */
 export function canManageMeetingStatus(user: ASN | null, meeting: Meeting | null): boolean {
   if (!user || !meeting) return false;
@@ -88,18 +78,7 @@ export function canManageMeetingStatus(user: ASN | null, meeting: Meeting | null
     return meeting.permissions.can_manage_status;
   }
 
-  if (isAdministratorRole(user)) return true;
-
-  if (isAdminUnitRole(user)) {
-    if (meeting.creatorId != null && String(meeting.creatorId) === String(user.id)) return true;
-    if (user.unitId != null && meeting.creatorUnitId === user.unitId) return true;
-    const isOngoing = meeting.rawStatus === 'ongoing' || meeting.status === 'ongoing';
-    if (isOngoing && meeting.leaderId != null && String(meeting.leaderId) === String(user.id)) {
-      return true;
-    }
-  }
-
-  return false;
+  return isOrganizer(user, meeting) || isActiveAppointedLeader(user, meeting);
 }
 
 /**
@@ -113,13 +92,7 @@ export function canManageMinutes(user: ASN | null, meeting: Meeting | null): boo
   }
   if (meeting.rawStatus === 'cancelled' || meeting.status === 'cancelled') return false;
 
-  if (isAdministratorRole(user)) return true;
-
-  if (meeting.creatorId && String(meeting.creatorId) === String(user.id)) return true;
-
-  if (isAdminUnitRole(user) && user.unitId && meeting.creatorUnitId === user.unitId) return true;
-
-  return isAppointedDuringSession(user, meeting);
+  return isOrganizer(user, meeting) || isAppointedDuringSession(user, meeting);
 }
 
 /**
@@ -133,10 +106,20 @@ export function canManageSuratEdaran(user: ASN | null, meeting: Meeting | null):
     return meeting.permissions.can_manage_circular;
   }
 
-  if (isAdministratorRole(user)) return true;
-  if (meeting.creatorId && String(meeting.creatorId) === String(user.id)) return true;
+  return isOrganizer(user, meeting);
+}
 
-  return Boolean(isAdminUnitRole(user) && user.unitId && meeting.creatorUnitId === user.unitId);
+/**
+ * Checks whether the current user can change agenda target scope (all_units, selected_units, selected_users).
+ * Mirrors backend AgendaResource `permissions.can_edit_target_scope` (organizers only).
+ */
+export function canEditTargetScope(user: ASN | null, meeting: Meeting | null): boolean {
+  if (!user || !meeting) return false;
+  if (typeof meeting.permissions?.can_edit_target_scope === 'boolean') {
+    return meeting.permissions.can_edit_target_scope;
+  }
+
+  return isOrganizer(user, meeting);
 }
 
 /**

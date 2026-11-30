@@ -53,7 +53,7 @@ import {
 import { colors } from '../../core/theme/colors';
 import { fontFamilies, typography } from '../../core/theme/typography';
 import { cardSurface, MIN_TOUCH_TARGET, rounded, spacing } from '../../core/theme/tokens';
-import { agendaApi, resolveFileMimeType, UploadFileRef } from '../../data/datasources/agendaApi';
+import { agendaApi, resolveFileMimeType, UpdateAgendaDto, UploadFileRef } from '../../data/datasources/agendaApi';
 import { ApiAgendaDto } from '../../data/datasources/apiTypes';
 import { toIsoDateTime } from '../../data/mappers/apiMappers';
 import { Meeting, MeetingType } from '../../domain/entities/types';
@@ -61,6 +61,7 @@ import { Header } from '../components/common/Header';
 import { AutoScrollText } from '../components/common/AutoScrollText';
 import { ErrorState } from '../components/common/ErrorState';
 import { PaginationBar } from '../components/common/PaginationBar';
+import { RoleAccessDenied } from '../components/common/RoleAccessDenied';
 import { TutWuriLoader } from '../components/common/TutWuriLoader';
 import {
   validateWibSchedule,
@@ -82,7 +83,7 @@ import {
 import { useAuthStore } from '../store/useAuthStore';
 import { useFeedbackStore } from '../store/useFeedbackStore';
 import { useMeetingStore } from '../store/useMeetingStore';
-import { canEditMeeting } from '../utils/permissionUtils';
+import { canEditMeeting, canEditTargetScope, canManageSuratEdaran } from '../utils/permissionUtils';
 
 type AgendaStatusValue = 'draft' | 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
 
@@ -161,6 +162,9 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const isAdministrator = user?.role === 'administrator';
+  const canManageMeetings = isAdministrator || user?.role === 'admin';
+  const [loadedMeeting, setLoadedMeeting] = useState<Meeting | null>(null);
+  const [isAccessDenied, setIsAccessDenied] = useState(false);
   const {
     getMeetingDetailWithDto,
     updateMeeting,
@@ -250,16 +254,19 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
   const loadMeetingData = async () => {
     setIsInitializing(true);
     setInitError(null);
+    setIsAccessDenied(false);
     try {
-      void fetchAgendaFormOptions();
+      void fetchAgendaFormOptions({ agendaId: meetingId, includeUnits: canManageMeetings });
       const { meeting: agenda, raw } = await getMeetingDetailWithDto(meetingId);
       if (agenda) {
         if (!canEditMeeting(user, agenda)) {
+          setIsAccessDenied(true);
           setInitError(
             'Akses ditolak. Hanya Administrator, penyelenggara, atau Pimpinan Rapat yang dapat mengubah agenda ini.',
           );
           return;
         }
+        setLoadedMeeting(agenda);
         setMeetingCode(agenda.code);
         setTitle(agenda.title);
 
@@ -327,19 +334,20 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
         setNotulisName(agenda.notulis || '');
         setNotulisId(agenda.notulisId ? String(agenda.notulisId) : '');
 
+        const allowEditScope = canEditTargetScope(user, agenda);
         const resolvedTargetType =
           raw.target_type ??
           agenda.targetType ??
           (agenda.isAllUnits ? 'all_units' : 'selected_units');
         setTargetType(
-          !isAdministrator && resolvedTargetType === 'all_units'
+          allowEditScope && !isAdministrator && resolvedTargetType === 'all_units'
             ? 'selected_units'
             : resolvedTargetType
         );
         setSelectedUnits(
           agenda.unitIds && agenda.unitIds.length > 0
             ? agenda.unitIds
-            : !isAdministrator && user?.unitId
+            : allowEditScope && !isAdministrator && user?.unitId
               ? [user.unitId]
               : []
         );
@@ -348,8 +356,8 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
             .map((u) => Number(u.id))
             .filter((id) => Number.isFinite(id))
         );
-        if (resolvedTargetType === 'selected_users') {
-          void fetchUserCandidates();
+        if (allowEditScope && resolvedTargetType === 'selected_users') {
+          void fetchUserCandidates({ agendaId: meetingId });
         }
 
         setExistingAttachmentUrl(agenda.invitationPdfUrl || null);
@@ -371,11 +379,19 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
     void loadMeetingData();
   }, [meetingId]);
 
+  const canEditScope = loadedMeeting ? canEditTargetScope(user, loadedMeeting) : false;
+  const canEditCircular = loadedMeeting ? canManageSuratEdaran(user, loadedMeeting) : false;
+
   useEffect(() => {
-    if (targetType === 'selected_users' && userCandidates.length === 0 && !isUserCandidatesLoading) {
-      void fetchUserCandidates();
+    if (
+      canEditScope &&
+      targetType === 'selected_users' &&
+      userCandidates.length === 0 &&
+      !isUserCandidatesLoading
+    ) {
+      void fetchUserCandidates({ agendaId: meetingId });
     }
-  }, [targetType, userCandidates.length, isUserCandidatesLoading, fetchUserCandidates]);
+  }, [canEditScope, meetingId, targetType, userCandidates.length, isUserCandidatesLoading, fetchUserCandidates]);
 
   useEffect(() => {
     setUserPage(1);
@@ -619,54 +635,64 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
     }
 
     const effectiveTargetType =
-      !isAdministrator && targetType === 'all_units' ? 'selected_units' : targetType;
+      canEditScope && !isAdministrator && targetType === 'all_units'
+        ? 'selected_units'
+        : targetType;
     const effectiveUnitIds =
       effectiveTargetType === 'selected_units'
-        ? !isAdministrator && user?.unitId
+        ? canEditScope && !isAdministrator && user?.unitId
           ? [user.unitId]
           : selectedUnits
         : [];
 
-    if (effectiveTargetType === 'selected_units' && effectiveUnitIds.length === 0) {
-      useFeedbackStore.getState().showToast({
-        type: 'warning',
-        message: 'Pilih minimal satu unit kerja untuk agenda terbatas.',
-      });
-      return;
-    }
-    if (effectiveTargetType === 'selected_users' && selectedUserIds.length === 0) {
-      useFeedbackStore.getState().showToast({
-        type: 'warning',
-        message: 'Pilih minimal satu ASN yang diundang pada sasaran pegawai tertentu.',
-      });
-      return;
+    if (canEditScope) {
+      if (effectiveTargetType === 'selected_units' && effectiveUnitIds.length === 0) {
+        useFeedbackStore.getState().showToast({
+          type: 'warning',
+          message: 'Pilih minimal satu unit kerja untuk agenda terbatas.',
+        });
+        return;
+      }
+      if (effectiveTargetType === 'selected_users' && selectedUserIds.length === 0) {
+        useFeedbackStore.getState().showToast({
+          type: 'warning',
+          message: 'Pilih minimal satu ASN yang diundang pada sasaran pegawai tertentu.',
+        });
+        return;
+      }
     }
 
     const targetEndDate = endDateIso && endDateIso > dateIso ? endDateIso : dateIso;
+    const updatePayload: UpdateAgendaDto = {
+      judul_rapat: title.trim(),
+      jenis_rapat: selectedClassification.title,
+      tipe_rapat: formatType,
+      status,
+      lokasi_ruang:
+        formatType === 'online' ? null : venue === 'Pilih ruang rapat' ? null : venue,
+      link_meeting: formatType === 'offline' ? null : zoomUrl || null,
+      waktu_mulai: toIsoDateTime(dateIso, scheduleCheck.normalizedStart),
+      waktu_selesai: scheduleCheck.normalizedEnd
+        ? toIsoDateTime(targetEndDate, scheduleCheck.normalizedEnd)
+        : null,
+      allow_schedule_overlap: allowScheduleOverlap,
+      pimpinan_id: leaderId ? Number(leaderId) : null,
+      notulis_id: notulisId ? Number(notulisId) : null,
+      ...(canEditScope
+        ? {
+            target_type: effectiveTargetType,
+            is_all_units: effectiveTargetType === 'all_units',
+            unit_ids: effectiveUnitIds,
+            user_ids: effectiveTargetType === 'selected_users' ? selectedUserIds : [],
+          }
+        : {}),
+      ...(canEditCircular ? { surat_edaran_type: suratEdaranType } : {}),
+    };
+
     const updated = await updateMeeting(
       meetingId,
-      {
-        judul_rapat: title.trim(),
-        jenis_rapat: selectedClassification.title,
-        tipe_rapat: formatType,
-        status,
-        lokasi_ruang:
-          formatType === 'online' ? null : venue === 'Pilih ruang rapat' ? null : venue,
-        link_meeting: formatType === 'offline' ? null : zoomUrl || null,
-        waktu_mulai: toIsoDateTime(dateIso, scheduleCheck.normalizedStart),
-        waktu_selesai: scheduleCheck.normalizedEnd
-          ? toIsoDateTime(targetEndDate, scheduleCheck.normalizedEnd)
-          : null,
-        allow_schedule_overlap: allowScheduleOverlap,
-        pimpinan_id: leaderId ? Number(leaderId) : null,
-        notulis_id: notulisId ? Number(notulisId) : null,
-        target_type: effectiveTargetType,
-        is_all_units: effectiveTargetType === 'all_units',
-        unit_ids: effectiveUnitIds,
-        user_ids: effectiveTargetType === 'selected_users' ? selectedUserIds : [],
-        surat_edaran_type: suratEdaranType,
-      },
-      suratEdaranType === 'upload' ? (attachedFile ?? undefined) : undefined,
+      updatePayload,
+      canEditCircular && suratEdaranType === 'upload' ? (attachedFile ?? undefined) : undefined,
     );
 
     if (updated) {
@@ -862,7 +888,11 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
           showBack
           onBack={onBack}
         />
-        <ErrorState message={initError} onRetry={loadMeetingData} />
+        {isAccessDenied ? (
+          <RoleAccessDenied message={initError} onBack={onBack} />
+        ) : (
+          <ErrorState message={initError} onRetry={loadMeetingData} />
+        )}
       </View>
     );
   }
@@ -1083,7 +1113,39 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
             </View>
           </View>
 
-          {isAdministrator ? (
+          {!canEditScope ? (
+            <>
+              <View style={styles.radioCard}>
+                <CircleDot size={20} color={colors.primary} strokeWidth={2} />
+                <View style={styles.radioTextWrap}>
+                  <Text style={styles.radioTitle}>
+                    {targetType === 'all_units'
+                      ? 'Seluruh Unit Kerja (Pleno / Universal)'
+                      : targetType === 'selected_users'
+                        ? `ASN / Pegawai Tertentu (${selectedUserIds.length} pegawai diundang)`
+                        : 'Unit Kerja Tertentu'}
+                  </Text>
+                  <Text style={styles.radioSub}>
+                    {targetType === 'all_units'
+                      ? 'Semua pegawai ASN pada seluruh unit kerja tercatat dalam daftar hadir.'
+                      : targetType === 'selected_users'
+                        ? 'Penambahan peserta susulan dapat dilakukan melalui halaman Monitoring Rapat.'
+                        : (loadedMeeting?.unitsList ?? []).length > 0
+                          ? loadedMeeting!.unitsList!.map((u) => u.nama_unit).join(', ')
+                          : loadedMeeting?.targetAudience || 'Sesuai penetapan unit kerja penyelenggara.'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.lockedScopeNotice}>
+                <Lock size={15} color={colors.infoText} strokeWidth={2} />
+                <Text style={styles.lockedScopeText}>
+                  Sasaran peserta hanya dapat diubah oleh Administrator atau Unit Penyelenggara.
+                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              {isAdministrator ? (
             <Pressable
               onPress={() => setTargetType('all_units')}
               style={[styles.radioCard, targetType === 'all_units' && styles.radioCardActive]}
@@ -1266,7 +1328,7 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
                 <View style={styles.candidateStateBox}>
                   <Text style={styles.candidateErrorText}>{userCandidatesError}</Text>
                   <Pressable
-                    onPress={() => void fetchUserCandidates()}
+                    onPress={() => void fetchUserCandidates({ agendaId: meetingId })}
                     style={styles.candidateRetryBtn}
                   >
                     <Text style={styles.candidateRetryText}>Muat Ulang</Text>
@@ -1333,6 +1395,8 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
               )}
             </View>
           ) : null}
+            </>
+          )}
         </View>
 
         {/* SECTION 3: Penugasan Pimpinan & Notulis Rapat */}
@@ -1424,50 +1488,52 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
             </View>
           </View>
 
-          <View style={styles.edaranSegmented}>
-            <Pressable
-              onPress={() => setSuratEdaranType('upload')}
-              style={[
-                styles.edaranSegmentBtn,
-                suratEdaranType === 'upload' && styles.edaranSegmentBtnActive,
-              ]}
-            >
-              <Upload
-                size={15}
-                color={suratEdaranType === 'upload' ? colors.onPrimary : colors.textSecondary}
-                strokeWidth={2}
-              />
-              <AutoScrollText
+          {canEditCircular ? (
+            <View style={styles.edaranSegmented}>
+              <Pressable
+                onPress={() => setSuratEdaranType('upload')}
                 style={[
-                  styles.edaranSegmentText,
-                  suratEdaranType === 'upload' && styles.edaranSegmentTextActive,
+                  styles.edaranSegmentBtn,
+                  suratEdaranType === 'upload' && styles.edaranSegmentBtnActive,
                 ]}
               >
-                Unggah Berkas Fisik
-              </AutoScrollText>
-            </Pressable>
-            <Pressable
-              onPress={() => setSuratEdaranType('digital')}
-              style={[
-                styles.edaranSegmentBtn,
-                suratEdaranType === 'digital' && styles.edaranSegmentBtnActive,
-              ]}
-            >
-              <FilePenLine
-                size={15}
-                color={suratEdaranType === 'digital' ? colors.onPrimary : colors.textSecondary}
-                strokeWidth={2}
-              />
-              <AutoScrollText
+                <Upload
+                  size={15}
+                  color={suratEdaranType === 'upload' ? colors.onPrimary : colors.textSecondary}
+                  strokeWidth={2}
+                />
+                <AutoScrollText
+                  style={[
+                    styles.edaranSegmentText,
+                    suratEdaranType === 'upload' && styles.edaranSegmentTextActive,
+                  ]}
+                >
+                  Unggah Berkas Fisik
+                </AutoScrollText>
+              </Pressable>
+              <Pressable
+                onPress={() => setSuratEdaranType('digital')}
                 style={[
-                  styles.edaranSegmentText,
-                  suratEdaranType === 'digital' && styles.edaranSegmentTextActive,
+                  styles.edaranSegmentBtn,
+                  suratEdaranType === 'digital' && styles.edaranSegmentBtnActive,
                 ]}
               >
-                Surat Digital
-              </AutoScrollText>
-            </Pressable>
-          </View>
+                <FilePenLine
+                  size={15}
+                  color={suratEdaranType === 'digital' ? colors.onPrimary : colors.textSecondary}
+                  strokeWidth={2}
+                />
+                <AutoScrollText
+                  style={[
+                    styles.edaranSegmentText,
+                    suratEdaranType === 'digital' && styles.edaranSegmentTextActive,
+                  ]}
+                >
+                  Surat Digital
+                </AutoScrollText>
+              </Pressable>
+            </View>
+          ) : null}
 
           {existingAttachmentUrl && !attachedFile ? (
             <View style={styles.existingAttachmentCard}>
@@ -1526,7 +1592,14 @@ export const EditMeetingScreen: React.FC<EditMeetingScreenProps> = ({
             </View>
           ) : null}
 
-          {suratEdaranType === 'upload' ? (
+          {!canEditCircular ? (
+            <View style={styles.lockedScopeNotice}>
+              <Lock size={15} color={colors.infoText} strokeWidth={2} />
+              <Text style={styles.lockedScopeText}>
+                Surat edaran hanya dapat diubah atau diunggah oleh Unit Penyelenggara.
+              </Text>
+            </View>
+          ) : suratEdaranType === 'upload' ? (
             <>
               <Pressable
                 onPress={handleUploadFile}
