@@ -375,8 +375,8 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
     ) {
       return 'Unit Penyelenggara';
     }
-    if (isAppointedLeader) return 'Pemimpin Rapat Bertugas';
-    if (isAppointedNotulis) return 'Notulis Rapat Bertugas';
+    if (isAppointedLeader) return 'Pemimpin Rapat';
+    if (isAppointedNotulis) return 'Notulis Rapat';
     return 'Mode Pemantauan';
   }, [user, meeting, isAppointedLeader, isAppointedNotulis]);
 
@@ -1195,7 +1195,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                   <View style={styles.capBadgeAmber}>
                     <NotebookPen size={13} color={colors.onWarningContainer} strokeWidth={2} />
                     <Text style={styles.capBadgeAmberText}>
-                      {isAppointedLeader ? 'Pemimpin Rapat Bertugas' : 'Notulis Rapat Bertugas'}
+                      {isAppointedLeader ? 'Pemimpin Rapat' : 'Notulis Rapat'}
                     </Text>
                   </View>
                 ) : isAdminUnit ? (
