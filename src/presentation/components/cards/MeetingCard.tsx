@@ -246,7 +246,7 @@ export const MeetingCard: React.FC<MeetingCardProps> = ({
               <View style={styles.organizerLeft}>
                 <Users size={14} color={colors.textMuted} strokeWidth={2} />
                 <AutoScrollText style={styles.organizerText}>
-                  Oleh:{' '}
+                  Penyelenggara:{' '}
                   <Text style={styles.organizerStrong}>
                     {organizerLabel || 'Penyelenggara'}
                   </Text>
@@ -478,6 +478,7 @@ const styles = StyleSheet.create({
   },
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.sm,

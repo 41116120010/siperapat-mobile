@@ -263,7 +263,7 @@ export const RiwayatScreen: React.FC<RiwayatScreenProps> = ({ onSelectReceipt })
         >
         {/* Title Section (Web SSOT attendances/history.blade.php:4-5) */}
         <View style={styles.titleSection}>
-          <Text style={styles.mainTitle}>Riwayat Kehadiran Rapat</Text>
+          <Text style={styles.mainTitle}>Riwayat Presensi Rapat</Text>
           <Text style={styles.mainSubtitle}>
             Daftar seluruh kehadiran rapat kedinasan yang pernah Anda ikuti
           </Text>
@@ -413,7 +413,11 @@ export const RiwayatScreen: React.FC<RiwayatScreenProps> = ({ onSelectReceipt })
                         <View style={styles.agendaSubRow}>
                           {item.meetingType ? (
                             <Text style={styles.agendaTypeText}>
-                              {item.meetingType.toUpperCase()}
+                              {item.meetingType === 'online'
+                                ? 'Daring'
+                                : item.meetingType === 'hybrid'
+                                  ? 'Hybrid'
+                                  : 'Luring'}
                             </Text>
                           ) : null}
                           {item.meetingType ? (
@@ -547,7 +551,7 @@ export const RiwayatScreen: React.FC<RiwayatScreenProps> = ({ onSelectReceipt })
                           accessibilityRole="button"
                           accessibilityLabel="Buka tanda terima presensi"
                         >
-                          <Text style={styles.receiptBtnText}>Bukti Sah</Text>
+                          <Text style={styles.receiptBtnText}>Bukti Presensi</Text>
                         </Pressable>
                       </View>
                     </View>

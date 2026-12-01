@@ -634,7 +634,7 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
               <View style={styles.heroMetaRowWrap}>
                 <User size={15} color={colors.borderStrong} strokeWidth={2} />
                 <Text style={styles.heroMetaTextInline}>
-                  Pimpinan: <Text style={styles.heroMetaStrong}>{meeting.leader || '-'}</Text>
+                  Pemimpin Rapat: <Text style={styles.heroMetaStrong}>{meeting.leader || '-'}</Text>
                 </Text>
                 {isAssignedLeader ? (
                   <View style={styles.heroSelfAmberPill}>
@@ -675,30 +675,30 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
                     onPress={openMinutesEditor}
                     style={({ pressed }) => [styles.heroAmberBtn, pressed && styles.pressed]}
                     accessibilityRole="button"
-                    accessibilityLabel="Kelola Notulensi Rapat"
+                    accessibilityLabel="Kelola Notulensi & Foto"
                   >
                     <NotebookPen size={15} color={colors.primaryDarkest} strokeWidth={2} />
-                    <Text style={styles.heroAmberBtnText}>Kelola Notulensi Rapat</Text>
+                    <Text style={styles.heroAmberBtnText}>Kelola Notulensi & Foto</Text>
                   </Pressable>
                 ) : null}
 
-                {isOngoing ? (
-                  hasAttended ? (
-                    <>
-                      <View style={styles.heroAttendedBadge}>
-                        <Check size={15} color={colors.primaryDarkest} strokeWidth={2.5} />
-                        <Text style={styles.heroAttendedBadgeText}>Sudah Mengisi Presensi</Text>
-                      </View>
-                      <Pressable
-                        onPress={handleOpenReceiptOrEvidence}
-                        style={({ pressed }) => [styles.heroBackBtn, pressed && styles.pressed]}
-                        accessibilityRole="button"
-                        accessibilityLabel="Bukti Presensi"
-                      >
-                        <Text style={styles.heroBackBtnText}>Bukti Presensi</Text>
-                      </Pressable>
-                    </>
-                  ) : isEligibleToAttend ? (
+                {hasAttended ? (
+                  <>
+                    <View style={styles.heroAttendedBadge}>
+                      <Check size={15} color={colors.primaryDarkest} strokeWidth={2.5} />
+                      <Text style={styles.heroAttendedBadgeText}>Sudah Mengisi Presensi</Text>
+                    </View>
+                    <Pressable
+                      onPress={handleOpenReceiptOrEvidence}
+                      style={({ pressed }) => [styles.heroBackBtn, pressed && styles.pressed]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Bukti Presensi"
+                    >
+                      <Text style={styles.heroBackBtnText}>Bukti Presensi</Text>
+                    </Pressable>
+                  </>
+                ) : isOngoing ? (
+                  isEligibleToAttend ? (
                     <Pressable
                       onPress={handleStartAttendance}
                       style={({ pressed }) => [styles.heroGreenBtn, pressed && styles.pressed]}
@@ -711,7 +711,7 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
                   ) : (
                     <View style={styles.heroBackBtn}>
                       <Info size={14} color={colors.onPrimaryContainer} strokeWidth={2} />
-                      <Text style={styles.heroBackBtnText}>Bukan Peserta Wajib</Text>
+                      <Text style={styles.heroBackBtnText}>Bukan Peserta Undangan</Text>
                     </View>
                   )
                 ) : null}
@@ -811,7 +811,7 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
                 </View>
               ) : (
                 <>
-                  <Text style={styles.subSectionLabel}>Poin-Poin Pembahasan (Notulensi):</Text>
+                  <Text style={styles.subSectionLabel}>Catatan Jalannya Rapat (Notulensi):</Text>
                   {meeting.minutesHtml && meeting.minutesHtml.trim().length > 0 ? (
                     <View style={styles.htmlBoxNeutral}>
                       <SimpleHtmlView html={meeting.minutesHtml} />
@@ -976,10 +976,10 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
                     onPress={handleOpenReceiptOrEvidence}
                     style={({ pressed }) => [styles.fullSecondaryBtn, pressed && styles.pressed]}
                     accessibilityRole="button"
-                    accessibilityLabel="Lihat Bukti Presensi Digital"
+                    accessibilityLabel="Lihat Bukti Presensi"
                   >
                     <FileText size={15} color={colors.primary} strokeWidth={2} />
-                    <Text style={styles.fullSecondaryBtnText}>Lihat Bukti Presensi Digital</Text>
+                    <Text style={styles.fullSecondaryBtnText}>Lihat Bukti Presensi</Text>
                   </Pressable>
                 </View>
               ) : isOngoing && isEligibleToAttend ? (
@@ -1364,7 +1364,7 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
                 </View>
               )}
 
-              <Text style={styles.subSectionLabel}>Poin-Poin Pembahasan (Notulensi)</Text>
+              <Text style={styles.subSectionLabel}>Catatan Jalannya Rapat (Notulensi)</Text>
               {hasComplexHtml(notulensiSourceHtml) && minutesEditMode === 'append' && (
                 <Text style={styles.appendHintText}>
                   Mode aman aktif: teks di bawah akan ditambahkan di akhir notulensi Web tanpa mengubah tabel.

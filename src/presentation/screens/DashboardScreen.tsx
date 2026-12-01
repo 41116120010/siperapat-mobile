@@ -277,7 +277,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   <View style={styles.footerStatusGroup}>
                     <View style={styles.attendedPill}>
                       <Check size={13} strokeWidth={2.5} color={colors.onSuccessContainer} />
-                      <Text style={styles.attendedPillText}>Sudah Hadir</Text>
+                      <Text style={styles.attendedPillText}>Sudah Mengisi Presensi</Text>
                     </View>
                     {meeting.myAttendanceId && onNavigateReceipt ? (
                       <Pressable
@@ -289,7 +289,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                         accessibilityRole="button"
                         accessibilityLabel={`Lihat bukti presensi ${meeting.title}`}
                       >
-                        <Text style={styles.receiptLinkText}>Bukti</Text>
+                        <Text style={styles.receiptLinkText}>Bukti Presensi</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -301,13 +301,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       pressed && styles.presensiNowBtnPressed,
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel={`Presensi sekarang untuk ${meeting.title}`}
+                    accessibilityLabel={`Isi presensi sekarang untuk ${meeting.title}`}
                   >
                     <CheckSquare size={14} strokeWidth={2} color={colors.onPrimary} />
-                    <Text style={styles.presensiNowText}>Presensi Sekarang</Text>
+                    <Text style={styles.presensiNowText}>Isi Presensi Sekarang</Text>
                   </Pressable>
                 ) : (
-                  <Text style={styles.presensiClosedText}>Bukan peserta wajib hadir</Text>
+                  <Text style={styles.presensiClosedText}>Bukan peserta undangan</Text>
                 )
               ) : (
                 <Text style={styles.presensiClosedText}>Presensi belum dibuka</Text>

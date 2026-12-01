@@ -1236,7 +1236,7 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({
               <View style={styles.docsHeaderBar}>
                 <View style={styles.notulenHeaderLeft}>
                   <ImageIcon size={17} strokeWidth={2} color={colors.primary} />
-                  <Text style={styles.sectionHeading}>Dokumentasi Foto & Lampiran Rapat</Text>
+                  <Text style={styles.sectionHeading}>Dokumentasi Foto Rapat</Text>
                 </View>
                 <Text style={styles.docsCountMono}>{docsCount} File</Text>
               </View>

@@ -375,7 +375,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
     ) {
       return 'Unit Penyelenggara';
     }
-    if (isAppointedLeader) return 'Pimpinan Rapat Bertugas';
+    if (isAppointedLeader) return 'Pemimpin Rapat Bertugas';
     if (isAppointedNotulis) return 'Notulis Rapat Bertugas';
     return 'Mode Pemantauan';
   }, [user, meeting, isAppointedLeader, isAppointedNotulis]);
@@ -1163,7 +1163,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
             <View style={styles.heroMetaItem}>
               <Users size={15} color={colors.textMuted} strokeWidth={2} />
               <Text style={styles.heroMetaText}>
-                Oleh: {rawAgenda?.creator?.name || 'Administrator'} (
+                Penyelenggara: {rawAgenda?.creator?.name || 'Administrator'} (
                 {rawAgenda?.creator?.unit?.kode_unit || 'Pusat'})
               </Text>
             </View>
@@ -1195,7 +1195,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                   <View style={styles.capBadgeAmber}>
                     <NotebookPen size={13} color={colors.onWarningContainer} strokeWidth={2} />
                     <Text style={styles.capBadgeAmberText}>
-                      {isAppointedLeader ? 'Pimpinan Rapat Bertugas' : 'Notulis Rapat Bertugas'}
+                      {isAppointedLeader ? 'Pemimpin Rapat Bertugas' : 'Notulis Rapat Bertugas'}
                     </Text>
                   </View>
                 ) : isAdminUnit ? (
@@ -1383,7 +1383,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                   accessibilityRole="button"
                 >
                   <NotebookPen size={14} color={colors.onPrimary} strokeWidth={2} />
-                  <Text style={styles.heroBtnWhiteText}>Notulensi & Foto</Text>
+                  <Text style={styles.heroBtnWhiteText}>Kelola Notulensi & Foto</Text>
                 </Pressable>
               ) : null}
 
@@ -1399,38 +1399,45 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
               ) : null}
 
               {hasAttended ? (
-                <Pressable
-                  onPress={() => {
-                    if (onNavigateReceipt && meeting) {
-                      onNavigateReceipt(
-                        meeting.id,
-                        myAtt?.id !== undefined ? String(myAtt.id) : undefined,
-                      );
-                    } else if (myAtt?.id) {
-                      setEvidenceParticipant({
-                        id: String(myAtt.id),
-                        name: user?.name ?? 'Pegawai',
-                        role: user?.jabatan ?? 'ASN',
-                        nip: user?.nip ?? '',
-                        time: myAtt.checked_in_at ?? '',
-                        signedAt: myAtt.checked_in_at ?? null,
-                        location: user?.unitKerja ?? 'LLDIKTI Wilayah X',
-                        status: 'tercatat',
-                        selfieUrl: myAtt.selfie_url ?? null,
-                        signatureUrl: myAtt.signature_url ?? null,
-                        canViewBiometrics: myAtt.can_view_biometrics !== false,
-                        hasSelfie: Boolean(myAtt.has_selfie ?? myAtt.selfie_url),
-                        hasSignature: Boolean(myAtt.has_signature ?? myAtt.signature_url),
-                        verificationToken: myAtt.verification_token,
-                      });
-                    }
-                  }}
-                  style={({ pressed }) => [styles.heroBtnGreen, pressed && styles.pressed]}
-                  accessibilityRole="button"
-                >
-                  <Check size={14} color={colors.onPrimary} strokeWidth={2} />
-                  <Text style={styles.heroBtnWhiteText}>Anda Sudah Hadir</Text>
-                </Pressable>
+                <>
+                  <View style={styles.heroAttendedBadge}>
+                    <Check size={14} color={colors.primaryDarkest} strokeWidth={2.5} />
+                    <Text style={styles.heroAttendedBadgeText}>Sudah Mengisi Presensi</Text>
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      if (onNavigateReceipt && meeting) {
+                        onNavigateReceipt(
+                          meeting.id,
+                          myAtt?.id !== undefined ? String(myAtt.id) : undefined,
+                        );
+                      } else if (myAtt?.id) {
+                        setEvidenceParticipant({
+                          id: String(myAtt.id),
+                          name: user?.name ?? 'Pegawai',
+                          role: user?.jabatan ?? 'ASN',
+                          nip: user?.nip ?? '',
+                          time: myAtt.checked_in_at ?? '',
+                          signedAt: myAtt.checked_in_at ?? null,
+                          location: user?.unitKerja ?? 'LLDIKTI Wilayah X',
+                          status: 'tercatat',
+                          selfieUrl: myAtt.selfie_url ?? null,
+                          signatureUrl: myAtt.signature_url ?? null,
+                          canViewBiometrics: myAtt.can_view_biometrics !== false,
+                          hasSelfie: Boolean(myAtt.has_selfie ?? myAtt.selfie_url),
+                          hasSignature: Boolean(myAtt.has_signature ?? myAtt.signature_url),
+                          verificationToken: myAtt.verification_token,
+                        });
+                      }
+                    }}
+                    style={({ pressed }) => [styles.heroBtnDark, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Bukti Presensi"
+                  >
+                    <FileText size={14} color={colors.onPrimary} strokeWidth={2} />
+                    <Text style={styles.heroBtnWhiteText}>Bukti Presensi</Text>
+                  </Pressable>
+                </>
               ) : canAttendMeeting(meeting, rawAgenda?.is_eligible) &&
                 meeting &&
                 onNavigatePresensi ? (
@@ -1440,7 +1447,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                   accessibilityRole="button"
                 >
                   <FileCheck2 size={14} color={colors.onPrimary} strokeWidth={2} />
-                  <Text style={styles.heroBtnWhiteText}>Isi Presensi Saya</Text>
+                  <Text style={styles.heroBtnWhiteText}>Isi Presensi Sekarang</Text>
                 </Pressable>
               ) : rawStatus === 'ongoing' && !hasAttended ? (
                 <View style={styles.heroIneligiblePill}>
@@ -2059,7 +2066,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
               <View style={styles.webPanelToolbar}>
                 <View style={styles.webPanelTitleWrap}>
                   <NotebookPen size={17} color={colors.onSurface} strokeWidth={2} />
-                  <Text style={styles.webPanelTitle}>Notulensi Rapat</Text>
+                  <Text style={styles.webPanelTitle}>Notulensi & Kesimpulan Rapat</Text>
                 </View>
 
                 {canManageMinutesFlag ? (
@@ -2084,7 +2091,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                     <View style={styles.notulenCircleBadge}>
                       <Text style={styles.notulenCircleBadgeText}>P</Text>
                     </View>
-                    <Text style={styles.notulenHeadingText}>Pembahasan</Text>
+                    <Text style={styles.notulenHeadingText}>Catatan Jalannya Rapat (Notulensi)</Text>
                   </View>
                   <View style={styles.notulenContentCard}>
                     {hasMinutesContent ? (
@@ -2104,7 +2111,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                       <Text style={styles.notulenCircleBadgeText}>K</Text>
                     </View>
                     <Text style={styles.notulenHeadingText}>
-                      Keputusan & Tindak Lanjut
+                      Kesimpulan & Rencana Tindak Lanjut (RTL)
                     </Text>
                   </View>
                   <View style={styles.notulenContentCard}>
@@ -2176,7 +2183,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
           <View style={styles.webPanelToolbar}>
             <View style={styles.webPanelTitleWrap}>
               <ImageIcon size={17} color={colors.onSurface} strokeWidth={2} />
-              <Text style={styles.webPanelTitle}>Dokumentasi Foto & Lampiran</Text>
+              <Text style={styles.webPanelTitle}>Dokumentasi Foto Rapat</Text>
             </View>
 
             <View style={styles.docToolbarRight}>
@@ -2544,7 +2551,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                   </View>
                 )}
 
-                <Text style={styles.roleFieldLabel}>Pembahasan Jalannya Rapat</Text>
+                <Text style={styles.roleFieldLabel}>Catatan Jalannya Rapat (Notulensi)</Text>
                 {hasComplexHtml(minutesSourceHtml) && minutesEditMode === 'append' && (
                   <Text style={styles.appendHintText}>
                     Mode aman aktif: catatan di bawah akan ditambahkan di akhir pembahasan Web tanpa mengubah tabel.
@@ -2616,7 +2623,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
                 />
 
                 <Text style={[styles.roleFieldLabel, styles.roleFieldGap]}>
-                  Keputusan & Tindak Lanjut (Kesimpulan)
+                  Kesimpulan & Rencana Tindak Lanjut (RTL)
                 </Text>
                 {hasComplexHtml(conclusionSourceHtml) && minutesEditMode === 'append' && (
                   <Text style={styles.appendHintText}>
@@ -2941,6 +2948,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  heroAttendedBadge: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: rounded.lg,
+    backgroundColor: colors.successLight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  heroAttendedBadgeText: {
+    fontFamily: fontFamilies.sansBold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.primaryDarkest,
+    includeFontPadding: false,
   },
   heroIneligiblePill: {
     minHeight: MIN_TOUCH_TARGET,

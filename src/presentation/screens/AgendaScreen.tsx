@@ -476,7 +476,7 @@ export const AgendaScreen: React.FC<AgendaScreenProps> = ({
         if (user?.unitId && item.creatorUnitId === user.unitId) {
           roleBadge = 'Penyelenggara';
         } else if (currentUserId && item.leaderId === currentUserId) {
-          roleBadge = 'Pimpinan Rapat';
+          roleBadge = 'Pemimpin Rapat';
         } else if (currentUserId && item.notulisId === currentUserId) {
           roleBadge = 'Notulis Rapat';
         } else if (item.targetType === 'selected_users') {
