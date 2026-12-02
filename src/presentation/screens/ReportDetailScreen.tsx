@@ -55,6 +55,7 @@ import { ErrorState } from '../components/common/ErrorState';
 import { Header } from '../components/common/Header';
 import { PaginationBar } from '../components/common/PaginationBar';
 import { SimpleHtmlView } from '../components/common/SimpleHtmlView';
+import { hasRenderableMinutesHtml } from '../../utils/minutesHtml';
 import { StatusPill, StatusPillType } from '../components/common/StatusPill';
 import { TutWuriLoader } from '../components/common/TutWuriLoader';
 import {
@@ -914,7 +915,7 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({
                   <Text style={styles.notulenSubHeading}>Pembahasan Jalannya Rapat</Text>
                 </View>
                 <View style={styles.notulenContentIndent}>
-                  {agenda.notulensi_html ? (
+                  {hasRenderableMinutesHtml(agenda.notulensi_html) ? (
                     <SimpleHtmlView html={agenda.notulensi_html} />
                   ) : (
                     <Text style={styles.notulenEmptyText}>
@@ -934,7 +935,7 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({
                   </Text>
                 </View>
                 <View style={styles.notulenContentIndent}>
-                  {agenda.kesimpulan_html ? (
+                  {hasRenderableMinutesHtml(agenda.kesimpulan_html) ? (
                     <SimpleHtmlView html={agenda.kesimpulan_html} />
                   ) : (
                     <Text style={styles.notulenEmptyText}>

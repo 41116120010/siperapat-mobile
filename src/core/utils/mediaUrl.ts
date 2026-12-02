@@ -117,3 +117,49 @@ export function resolveSuratEdaranUrl(
     return rawUrl;
   }
 }
+
+/**
+ * Resolves public `/storage/...` image URLs (e.g. inline images embedded in Notulensi / Kesimpulan)
+ * preserving HTTP during local LAN development and rewriting localhost hosts to the active API origin.
+ */
+export function resolvePublicMediaUrl(
+  rawUrl: string | null | undefined,
+): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  if (
+    trimmed.startsWith('data:image/') ||
+    trimmed.startsWith('file://') ||
+    trimmed.startsWith('content://')
+  ) {
+    return trimmed;
+  }
+
+  try {
+    const baseUrl = requireApiBaseUrl();
+    const apiOrigin = baseUrl.replace(/\/api\/v1\/?$/, '');
+
+    if (trimmed.startsWith('/')) {
+      return `${apiOrigin}${trimmed}`;
+    }
+
+    if (
+      trimmed.includes('localhost') ||
+      trimmed.includes('127.0.0.1') ||
+      trimmed.includes('0.0.0.0')
+    ) {
+      const pathMatch = trimmed.match(/^https?:\/\/[^/]+(\/.*)$/);
+      return pathMatch?.[1] ? `${apiOrigin}${pathMatch[1]}` : apiOrigin;
+    }
+
+    if (trimmed.startsWith('http://') && apiOrigin.startsWith('https://')) {
+      return trimmed.replace(/^http:\/\//, 'https://');
+    }
+
+    return trimmed;
+  } catch {
+    return trimmed;
+  }
+}

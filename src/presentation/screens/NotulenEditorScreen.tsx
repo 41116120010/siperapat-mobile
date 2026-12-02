@@ -614,8 +614,8 @@ export const NotulenEditorScreen: React.FC<NotulenEditorScreenProps> = ({ meetin
         {mode === 'editor' ? (
           <RichTextEditorWebView
             ref={editorRef}
-            initialNotulensi={initialNotulensi}
-            initialKesimpulan={initialKesimpulan}
+            initialNotulensi={notulensi}
+            initialKesimpulan={kesimpulan}
             baseOrigin={baseOrigin}
             onChange={handleEditorChange}
             onActiveStateChange={setActiveState}

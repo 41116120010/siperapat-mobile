@@ -95,6 +95,7 @@ import {
   appendNoteToHtml,
   applyFormatMarker,
   hasComplexHtml,
+  hasRenderableMinutesHtml,
   htmlToReadablePreview,
   htmlToStructuredText,
   MinutesFormatKind,
@@ -2022,12 +2023,8 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
             notulisName,
           );
 
-          const hasMinutesContent = Boolean(
-            meeting?.minutesHtml && htmlToReadablePreview(meeting.minutesHtml).length > 0,
-          );
-          const hasSummaryContent = Boolean(
-            meeting?.summaryHtml && htmlToReadablePreview(meeting.summaryHtml).length > 0,
-          );
+          const hasMinutesContent = hasRenderableMinutesHtml(meeting?.minutesHtml);
+          const hasSummaryContent = hasRenderableMinutesHtml(meeting?.summaryHtml);
 
           const renderWebSignatureCol = (
             roleTitle: string,

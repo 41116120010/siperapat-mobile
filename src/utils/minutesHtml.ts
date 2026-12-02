@@ -5,11 +5,17 @@ export interface TextSelectionRange {
   end: number;
 }
 
-const COMPLEX_HTML_REGEX = /<\s*(table|blockquote|a|u|s|del|strike|hr|sup|sub|font|h4)\b/i;
+const COMPLEX_HTML_REGEX = /<\s*(table|blockquote|a|u|s|del|strike|hr|sup|sub|font|h4|img)\b/i;
 
 export function hasComplexHtml(html?: string | null): boolean {
   if (!html || !html.trim()) return false;
   return COMPLEX_HTML_REGEX.test(html);
+}
+
+export function hasRenderableMinutesHtml(html?: string | null): boolean {
+  if (!html || !html.trim()) return false;
+  if (/<img\b[^>]*\bsrc\s*=/i.test(html)) return true;
+  return htmlToReadablePreview(html).length > 0;
 }
 
 function decodeEntities(text: string): string {

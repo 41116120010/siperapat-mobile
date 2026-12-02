@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { colors } from '../../../core/theme/colors';
 import { rounded, spacing } from '../../../core/theme/tokens';
 import { fontFamilies, typography } from '../../../core/theme/typography';
-import { resolveSuratEdaranUrl } from '../../../core/utils/mediaUrl';
+import { resolvePublicMediaUrl } from '../../../core/utils/mediaUrl';
 import { useFeedbackStore } from '../../store/useFeedbackStore';
 
 interface SimpleHtmlViewProps {
@@ -262,6 +262,58 @@ function parseListItems(listHtml: string, ordered: boolean, depth: number, out: 
   }
 }
 
+const InlineHtmlImage: React.FC<{ src: string; alt: string }> = ({ src, alt }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <View style={styles.inlineImageCard}>
+        <Text style={styles.inlineImageCaption}>
+          {alt ? `Gambar (${alt}) tidak dapat dimuat` : 'Gambar tidak dapat dimuat'}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.inlineImageCard}>
+      <Image
+        source={{ uri: src }}
+        style={styles.inlineImage}
+        resizeMode="contain"
+        onError={() => setFailed(true)}
+        accessibilityLabel={alt || 'Gambar lampiran notulensi'}
+      />
+      {alt ? <Text style={styles.inlineImageCaption}>{alt}</Text> : null}
+    </View>
+  );
+};
+
+function parseImgTagAttributes(attrs: string): { src: string; alt: string } | null {
+  const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+  const altMatch = attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  const rawSrc = decodeHtmlEntities(srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? '').trim();
+  const resolvedSrc = resolvePublicMediaUrl(rawSrc) ?? '';
+  if (!resolvedSrc) return null;
+  const alt = decodeHtmlEntities(altMatch?.[1] ?? altMatch?.[2] ?? '').trim();
+  return { src: resolvedSrc, alt };
+}
+
+function extractInlineImages(fragment: string): Array<{ src: string; alt: string }> {
+  const images: Array<{ src: string; alt: string }> = [];
+  const imgRegex = /<img\b([^>]*?)\/?>(?:\s*<\/img>)?/gi;
+  let m: RegExpExecArray | null;
+  while ((m = imgRegex.exec(fragment)) !== null) {
+    const parsed = parseImgTagAttributes(m[1] || '');
+    if (parsed) images.push(parsed);
+  }
+  return images;
+}
+
+function stripImgTags(fragment: string): string {
+  return fragment.replace(/<img\b[^>]*?\/?>(?:\s*<\/img>)?/gi, '').trim();
+}
+
 function pushParagraphOrImageBlocks(rawHtml: string, out: BlockNode[]): void {
   const imgRegex = /<img\b([^>]*?)\/?>(?:\s*<\/img>)?/gi;
   let lastIdx = 0;
@@ -272,14 +324,9 @@ function pushParagraphOrImageBlocks(rawHtml: string, out: BlockNode[]): void {
     if (before) {
       out.push({ type: 'paragraph', content: before });
     }
-    const attrs = m[1] || '';
-    const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    const altMatch = attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-    const rawSrc = decodeHtmlEntities(srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? '').trim();
-    const resolvedSrc = resolveSuratEdaranUrl(rawSrc) ?? '';
-    const alt = decodeHtmlEntities(altMatch?.[1] ?? altMatch?.[2] ?? '').trim();
-    if (resolvedSrc) {
-      out.push({ type: 'image', src: resolvedSrc, alt });
+    const parsed = parseImgTagAttributes(m[1] || '');
+    if (parsed) {
+      out.push({ type: 'image', src: parsed.src, alt: parsed.alt });
     }
     lastIdx = m.index + m[0].length;
   }
@@ -412,18 +459,34 @@ function renderTableBlock(rows: TableRowData[], blockKey: string): React.ReactNo
                     cellStyle,
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.tableCellText,
-                      cell.isHeader && styles.tableHeaderText,
-                    ]}
-                  >
-                    {renderInline(
-                      cell.content,
-                      `${blockKey}-${rIdx}-${cIdx}`,
-                      cell.isHeader ? styles.tableHeaderText : styles.tableCellText,
-                    )}
-                  </Text>
+                  {(() => {
+                    const cellImgs = extractInlineImages(cell.content);
+                    const cellTextHtml = stripImgTags(cell.content);
+                    const cellNodes = cellTextHtml
+                      ? renderInline(
+                          cellTextHtml,
+                          `${blockKey}-${rIdx}-${cIdx}`,
+                          cell.isHeader ? styles.tableHeaderText : styles.tableCellText,
+                        )
+                      : [];
+                    return (
+                      <>
+                        {cellNodes.length > 0 ? (
+                          <Text
+                            style={[
+                              styles.tableCellText,
+                              cell.isHeader && styles.tableHeaderText,
+                            ]}
+                          >
+                            {cellNodes}
+                          </Text>
+                        ) : null}
+                        {cellImgs.map((img, iIdx) => (
+                          <InlineHtmlImage key={`${blockKey}-cimg-${rIdx}-${cIdx}-${iIdx}`} src={img.src} alt={img.alt} />
+                        ))}
+                      </>
+                    );
+                  })()}
                 </View>
               );
             })}
@@ -475,17 +538,7 @@ export const SimpleHtmlView: React.FC<SimpleHtmlViewProps> = ({ html, style }) =
         }
 
         if (block.type === 'image') {
-          return (
-            <View key={idx} style={styles.inlineImageCard}>
-              <Image
-                source={{ uri: block.src }}
-                style={styles.inlineImage}
-                resizeMode="contain"
-                accessibilityLabel={block.alt || 'Gambar lampiran notulensi'}
-              />
-              {block.alt ? <Text style={styles.inlineImageCaption}>{block.alt}</Text> : null}
-            </View>
-          );
+          return <InlineHtmlImage key={idx} src={block.src} alt={block.alt} />;
         }
 
         if (block.type === 'table') {
@@ -498,18 +551,27 @@ export const SimpleHtmlView: React.FC<SimpleHtmlViewProps> = ({ html, style }) =
             <View key={idx} style={styles.blockquoteBox}>
               {innerBlocks.length > 0 ? (
                 innerBlocks.map((inner, bIdx) => {
+                  if (inner.type === 'image') {
+                    return <InlineHtmlImage key={bIdx} src={inner.src} alt={inner.alt} />;
+                  }
                   const rawInner = 'content' in inner ? inner.content : '';
-                  const nodes = renderInline(rawInner, `bq-${idx}-${bIdx}`, styles.blockquoteText);
-                  if (nodes.length === 0) return null;
+                  const textHtml = stripImgTags(rawInner);
+                  const nodes = textHtml ? renderInline(textHtml, `bq-${idx}-${bIdx}`, styles.blockquoteText) : [];
+                  const imgs = extractInlineImages(rawInner);
                   return (
-                    <Text key={bIdx} style={styles.blockquoteText}>
-                      {nodes}
-                    </Text>
+                    <React.Fragment key={bIdx}>
+                      {nodes.length > 0 ? (
+                        <Text style={styles.blockquoteText}>{nodes}</Text>
+                      ) : null}
+                      {imgs.map((img, iIdx) => (
+                        <InlineHtmlImage key={`${bIdx}-img-${iIdx}`} src={img.src} alt={img.alt} />
+                      ))}
+                    </React.Fragment>
                   );
                 })
               ) : (
                 <Text style={styles.blockquoteText}>
-                  {renderInline(block.content, `bq-${idx}`, styles.blockquoteText)}
+                  {renderInline(stripImgTags(block.content), `bq-${idx}`, styles.blockquoteText)}
                 </Text>
               )}
             </View>
@@ -536,12 +598,19 @@ export const SimpleHtmlView: React.FC<SimpleHtmlViewProps> = ({ html, style }) =
 
         if (block.type === 'listItem') {
           const marker = block.ordered ? `${block.index}.` : '•';
-          const nodes = renderInline(block.content, `li-${idx}`);
-          if (nodes.length === 0) return null;
+          const listImages = extractInlineImages(block.content);
+          const listTextHtml = stripImgTags(block.content);
+          const nodes = listTextHtml ? renderInline(listTextHtml, `li-${idx}`) : [];
+          if (nodes.length === 0 && listImages.length === 0) return null;
           return (
             <View key={idx} style={[styles.listRow, { paddingLeft: 4 + block.depth * 14 }]}>
               <Text style={styles.listMarker}>{marker}</Text>
-              <Text style={styles.paragraph}>{nodes}</Text>
+              <View style={styles.listContentCol}>
+                {nodes.length > 0 ? <Text style={styles.listItemText}>{nodes}</Text> : null}
+                {listImages.map((img, iIdx) => (
+                  <InlineHtmlImage key={`li-${idx}-img-${iIdx}`} src={img.src} alt={img.alt} />
+                ))}
+              </View>
             </View>
           );
         }
@@ -560,6 +629,7 @@ export const SimpleHtmlView: React.FC<SimpleHtmlViewProps> = ({ html, style }) =
 
 const styles = StyleSheet.create({
   container: {
+    width: '100%',
     gap: spacing.xs + 2,
   },
   h1: {
@@ -616,9 +686,21 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   listRow: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.xs + 2,
+  },
+  listContentCol: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  listItemText: {
+    ...typography.bodySm,
+    fontFamily: fontFamilies.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: colors.textSecondary,
   },
   listMarker: {
     ...typography.bodySm,
@@ -652,6 +734,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.xs,
   },
   inlineImageCard: {
+    width: '100%',
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     borderRadius: rounded.md,

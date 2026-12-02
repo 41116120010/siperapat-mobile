@@ -73,6 +73,7 @@ import {
   appendNoteToHtml,
   applyFormatMarker,
   hasComplexHtml,
+  hasRenderableMinutesHtml,
   htmlToStructuredText,
   MinutesFormatKind,
   structuredTextToHtml,
@@ -568,10 +569,8 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
       (!suratEdaranMeta?.is_image && (suratEdaranMeta?.extension === 'pdf' || !suratEdaranMeta?.extension))
   );
 
-  const hasMinutesContent = Boolean(
-    (meeting?.minutesHtml && meeting.minutesHtml.trim().length > 0) ||
-      (meeting?.summaryHtml && meeting.summaryHtml.trim().length > 0)
-  );
+  const hasMinutesContent =
+    hasRenderableMinutesHtml(meeting?.minutesHtml) || hasRenderableMinutesHtml(meeting?.summaryHtml);
   const isPullRefreshing = loading && meeting !== null;
   const refreshControl = useTutWuriRefreshControl(isPullRefreshing, load);
 
@@ -830,9 +829,9 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
               ) : (
                 <>
                   <Text style={styles.subSectionLabel}>Catatan Jalannya Rapat (Notulensi):</Text>
-                  {meeting.minutesHtml && meeting.minutesHtml.trim().length > 0 ? (
+                  {hasRenderableMinutesHtml(meeting?.minutesHtml) ? (
                     <View style={styles.htmlBoxNeutral}>
-                      <SimpleHtmlView html={meeting.minutesHtml} />
+                      <SimpleHtmlView html={meeting!.minutesHtml!} />
                     </View>
                   ) : (
                     <View style={styles.htmlBoxNeutral}>
@@ -845,9 +844,9 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
                   <Text style={[styles.subSectionLabel, styles.sectionGapTop]}>
                     Kesimpulan & Rencana Tindak Lanjut (RTL):
                   </Text>
-                  {meeting.summaryHtml && meeting.summaryHtml.trim().length > 0 ? (
+                  {hasRenderableMinutesHtml(meeting?.summaryHtml) ? (
                     <View style={styles.htmlBoxEmerald}>
-                      <SimpleHtmlView html={meeting.summaryHtml} />
+                      <SimpleHtmlView html={meeting!.summaryHtml!} />
                     </View>
                   ) : (
                     <View style={styles.htmlBoxNeutral}>
