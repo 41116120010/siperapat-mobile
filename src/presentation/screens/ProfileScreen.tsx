@@ -531,6 +531,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <LogOut size={18} strokeWidth={2} color={colors.error} />
           <Text style={styles.logoutButtonText}>Keluar dari Sistem</Text>
         </Pressable>
+
+        <Text style={styles.versionFooterText}>SIPERAPAT v2.8 • LLDIKTI Wilayah X</Text>
       </ScrollView>
     </View>
   );
@@ -868,5 +870,12 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.sansBold,
     fontSize: 13,
     color: colors.error,
+  },
+  versionFooterText: {
+    ...typography.labelMono,
+    fontSize: 11,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: spacing.xs,
   },
 });

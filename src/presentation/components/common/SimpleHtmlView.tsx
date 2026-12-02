@@ -284,7 +284,6 @@ const InlineHtmlImage: React.FC<{ src: string; alt: string }> = ({ src, alt }) =
         onError={() => setFailed(true)}
         accessibilityLabel={alt || 'Gambar lampiran notulensi'}
       />
-      {alt ? <Text style={styles.inlineImageCaption}>{alt}</Text> : null}
     </View>
   );
 };
