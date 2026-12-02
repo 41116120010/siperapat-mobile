@@ -1,8 +1,9 @@
 import React from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { colors } from '../../../core/theme/colors';
 import { rounded, spacing } from '../../../core/theme/tokens';
 import { fontFamilies, typography } from '../../../core/theme/typography';
+import { resolveSuratEdaranUrl } from '../../../core/utils/mediaUrl';
 import { useFeedbackStore } from '../../store/useFeedbackStore';
 
 interface SimpleHtmlViewProps {
@@ -15,6 +16,7 @@ type BlockNode =
   | { type: 'paragraph'; content: string }
   | { type: 'listItem'; ordered: boolean; index: number; depth: number; content: string }
   | { type: 'blockquote'; content: string }
+  | { type: 'image'; src: string; alt: string }
   | { type: 'hr' }
   | { type: 'table'; rows: TableRowData[] };
 
@@ -260,9 +262,37 @@ function parseListItems(listHtml: string, ordered: boolean, depth: number, out: 
   }
 }
 
+function pushParagraphOrImageBlocks(rawHtml: string, out: BlockNode[]): void {
+  const imgRegex = /<img\b([^>]*?)\/?>(?:\s*<\/img>)?/gi;
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = imgRegex.exec(rawHtml)) !== null) {
+    const before = rawHtml.slice(lastIdx, m.index).trim();
+    if (before) {
+      out.push({ type: 'paragraph', content: before });
+    }
+    const attrs = m[1] || '';
+    const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const altMatch = attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    const rawSrc = decodeHtmlEntities(srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? '').trim();
+    const resolvedSrc = resolveSuratEdaranUrl(rawSrc) ?? '';
+    const alt = decodeHtmlEntities(altMatch?.[1] ?? altMatch?.[2] ?? '').trim();
+    if (resolvedSrc) {
+      out.push({ type: 'image', src: resolvedSrc, alt });
+    }
+    lastIdx = m.index + m[0].length;
+  }
+
+  const tail = rawHtml.slice(lastIdx).trim();
+  if (tail) {
+    out.push({ type: 'paragraph', content: tail });
+  }
+}
+
 function parseHtmlBlocks(html: string): BlockNode[] {
   const blocks: BlockNode[] = [];
-  const blockStartRegex = /<(hr|table|blockquote|ul|ol|h[1-4]|p|div)\b[^>]*>/gi;
+  const blockStartRegex = /<(hr|img|table|blockquote|ul|ol|h[1-4]|p|div)\b[^>]*>/gi;
   let cursor = 0;
 
   while (cursor < html.length) {
@@ -272,7 +302,7 @@ function parseHtmlBlocks(html: string): BlockNode[] {
 
     const between = html.slice(cursor, match.index).trim();
     if (between) {
-      blocks.push({ type: 'paragraph', content: between });
+      pushParagraphOrImageBlocks(between, blocks);
     }
 
     const tag = match[1].toLowerCase();
@@ -284,11 +314,17 @@ function parseHtmlBlocks(html: string): BlockNode[] {
       continue;
     }
 
+    if (tag === 'img') {
+      pushParagraphOrImageBlocks(match[0], blocks);
+      cursor = contentStart;
+      continue;
+    }
+
     const bounds = findMatchingCloseTag(html, tag, contentStart);
     if (!bounds) {
       // Unclosed tag fallback: emit inner slice as paragraph and stop loop safely
       const remainder = html.slice(contentStart).trim();
-      if (remainder) blocks.push({ type: 'paragraph', content: remainder });
+      if (remainder) pushParagraphOrImageBlocks(remainder, blocks);
       cursor = html.length;
       break;
     }
@@ -312,16 +348,16 @@ function parseHtmlBlocks(html: string): BlockNode[] {
       if (inner.trim()) {
         blocks.push({ type: 'heading', level, content: inner.trim() });
       }
-    } else if (tag === 'div' && /<(hr|table|blockquote|ul|ol|h[1-4]|p|div)\b/i.test(inner)) {
+    } else if (tag === 'div' && /<(hr|img|table|blockquote|ul|ol|h[1-4]|p|div)\b/i.test(inner)) {
       blocks.push(...parseHtmlBlocks(inner));
     } else if (inner.trim()) {
-      blocks.push({ type: 'paragraph', content: inner.trim() });
+      pushParagraphOrImageBlocks(inner.trim(), blocks);
     }
   }
 
   const tail = html.slice(cursor).trim();
   if (tail) {
-    blocks.push({ type: 'paragraph', content: tail });
+    pushParagraphOrImageBlocks(tail, blocks);
   }
 
   return blocks;
@@ -436,6 +472,20 @@ export const SimpleHtmlView: React.FC<SimpleHtmlViewProps> = ({ html, style }) =
       {blocks.map((block, idx) => {
         if (block.type === 'hr') {
           return <View key={idx} style={styles.hrLine} />;
+        }
+
+        if (block.type === 'image') {
+          return (
+            <View key={idx} style={styles.inlineImageCard}>
+              <Image
+                source={{ uri: block.src }}
+                style={styles.inlineImage}
+                resizeMode="contain"
+                accessibilityLabel={block.alt || 'Gambar lampiran notulensi'}
+              />
+              {block.alt ? <Text style={styles.inlineImageCaption}>{block.alt}</Text> : null}
+            </View>
+          );
         }
 
         if (block.type === 'table') {
@@ -600,6 +650,27 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.borderSubtle,
     marginVertical: spacing.xs,
+  },
+  inlineImageCard: {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: rounded.md,
+    backgroundColor: colors.surfaceSoft,
+    padding: spacing.xs + 2,
+    marginVertical: spacing.xs,
+    alignItems: 'center',
+  },
+  inlineImage: {
+    width: '100%',
+    height: 190,
+    borderRadius: rounded.sm,
+  },
+  inlineImageCaption: {
+    ...typography.labelSm,
+    fontFamily: fontFamilies.sansRegular,
+    color: colors.textMuted,
+    marginTop: spacing.xs,
+    textAlign: 'center',
   },
   tableStaticWrap: {
     width: '100%',

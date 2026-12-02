@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   Image,
   Linking,
@@ -122,6 +123,7 @@ interface AgendaDetailScreenProps {
   onBack: () => void;
   onNavigatePresensi?: (meetingId: string) => void;
   onNavigateReceipt?: (attendanceId: string) => void;
+  onNavigateNotulenEditor?: (meetingId: string) => void;
 }
 
 function formatTipeLabel(type: Meeting['type']): string {
@@ -222,6 +224,7 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
   onBack,
   onNavigatePresensi,
   onNavigateReceipt,
+  onNavigateNotulenEditor,
 }) => {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
@@ -302,9 +305,20 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
     }
   }, [meetingId]);
 
+  const hasFocusedOnceRef = useRef(false);
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedOnceRef.current) {
+        hasFocusedOnceRef.current = true;
+        return;
+      }
+      void load();
+    }, [load]),
+  );
 
   const handleOpenZoom = async () => {
     if (!meeting?.zoomUrl) return;
@@ -384,6 +398,10 @@ export const AgendaDetailScreen: React.FC<AgendaDetailScreenProps> = ({
   };
 
   const openMinutesEditor = () => {
+    if (onNavigateNotulenEditor) {
+      onNavigateNotulenEditor(meeting?.id ?? meetingId);
+      return;
+    }
     const srcNotulensi = String(rawAgenda?.notulensi_raw ?? meeting?.minutesHtml ?? '');
     const srcKesimpulan = String(rawAgenda?.kesimpulan_raw ?? meeting?.summaryHtml ?? '');
     const notulensiComplex = hasComplexHtml(srcNotulensi);

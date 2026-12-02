@@ -9,6 +9,7 @@ export type RootStackParamList = {
   EditMeeting: { meetingId: string };
   Monitoring: { meetingId: string };
   AgendaDetail: { meetingId: string };
+  NotulenEditor: { meetingId: string };
   EmployeeDirectory: undefined;
   AddEmployee: undefined;
   EditEmployee: { employeeId: string };

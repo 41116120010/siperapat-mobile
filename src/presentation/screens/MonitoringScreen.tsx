@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   Image,
   Linking,
@@ -123,6 +124,7 @@ export interface MonitoringScreenProps {
   onBack?: () => void;
   onFallbackAgendaDetail?: (meetingId: string) => void;
   onNavigateEdit?: (meetingId: string) => void;
+  onNavigateNotulenEditor?: (meetingId: string) => void;
   onNavigatePresensi?: (meetingId: string) => void;
   onNavigateReceipt?: (meetingId: string, attendanceId?: string) => void;
 }
@@ -279,6 +281,7 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
   onFallbackAgendaDetail,
   meetingId,
   onNavigateEdit,
+  onNavigateNotulenEditor,
   onNavigatePresensi,
   onNavigateReceipt,
 }) => {
@@ -503,9 +506,20 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
     }
   }, [meetingId, onFallbackAgendaDetail, user]);
 
+  const hasFocusedOnceRef = useRef(false);
   useEffect(() => {
     void loadAgendaDetail();
   }, [loadAgendaDetail]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedOnceRef.current) {
+        hasFocusedOnceRef.current = true;
+        return;
+      }
+      void loadAgendaDetail();
+    }, [loadAgendaDetail]),
+  );
 
   const handleTransitionStatus = (
     nextStatus: 'draft' | 'scheduled' | 'ongoing' | 'completed',
@@ -728,6 +742,10 @@ export const MonitoringScreen: React.FC<MonitoringScreenProps> = ({
   };
 
   const handleEditMinutes = () => {
+    if (onNavigateNotulenEditor && (meeting?.id || meetingId)) {
+      onNavigateNotulenEditor(String(meeting?.id ?? meetingId));
+      return;
+    }
     const srcNotulensi = String(rawAgenda?.notulensi_raw ?? meeting?.minutesHtml ?? '');
     const srcKesimpulan = String(rawAgenda?.kesimpulan_raw ?? meeting?.summaryHtml ?? '');
     const notulensiComplex = hasComplexHtml(srcNotulensi);

@@ -27,6 +27,7 @@ import { CreateMeetingScreen } from '../screens/CreateMeetingScreen';
 import { EditMeetingScreen } from '../screens/EditMeetingScreen';
 import { MonitoringScreen } from '../screens/MonitoringScreen';
 import { AgendaDetailScreen } from '../screens/AgendaDetailScreen';
+import { NotulenEditorScreen } from '../screens/NotulenEditorScreen';
 import { EmployeeDirectoryScreen } from '../screens/EmployeeDirectoryScreen';
 import { AddEmployeeScreen } from '../screens/AddEmployeeScreen';
 import { EditEmployeeScreen } from '../screens/EditEmployeeScreen';
@@ -52,6 +53,7 @@ export const rootNavigationRef = createNavigationContainerRef<RootStackParamList
 const ROUTE_FALLBACKS: Record<string, keyof RootStackParamList> = {
   ForgotPassword: 'Login',
   EditMeeting: 'Monitoring',
+  NotulenEditor: 'AgendaDetail',
   AddEmployee: 'EmployeeDirectory',
   EditEmployee: 'EmployeeDirectory',
   AddUnit: 'UnitDirectory',
@@ -63,6 +65,7 @@ const PROTECTED_FORM_ROUTES = new Set<string>([
   'Presensi',
   'CreateMeeting',
   'EditMeeting',
+  'NotulenEditor',
   'AddEmployee',
   'EditEmployee',
   'AddUnit',
@@ -497,6 +500,10 @@ export const AppNavigator: React.FC = () => {
               triggerPageTransition();
               navigation.navigate('EditMeeting', { meetingId: id });
             }}
+            onNavigateNotulenEditor={(id) => {
+              triggerPageTransition();
+              navigation.navigate('NotulenEditor', { meetingId: id });
+            }}
             onNavigatePresensi={(id) => {
               triggerPageTransition();
               navigation.navigate('Presensi', { meetingId: id });
@@ -517,6 +524,10 @@ export const AppNavigator: React.FC = () => {
           <AgendaDetailScreen
             meetingId={route.params.meetingId}
             onBack={() => safeGoBack(navigation, 'MainTabs')}
+            onNavigateNotulenEditor={(id) => {
+              triggerPageTransition();
+              navigation.navigate('NotulenEditor', { meetingId: id });
+            }}
             onNavigatePresensi={(id) => {
               triggerPageTransition();
               navigation.navigate('Presensi', { meetingId: id });
@@ -528,6 +539,15 @@ export const AppNavigator: React.FC = () => {
                 attendanceId: attId ?? id,
               });
             }}
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="NotulenEditor">
+        {({ navigation, route }) => (
+          <NotulenEditorScreen
+            meetingId={route.params.meetingId}
+            onBack={() => safeGoBack(navigation, 'MainTabs')}
           />
         )}
       </Stack.Screen>

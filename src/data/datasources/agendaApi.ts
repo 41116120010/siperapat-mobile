@@ -1,6 +1,14 @@
 import { File } from 'expo-file-system';
 import { ApiBinaryResponse, ApiError, apiClient } from './apiClient';
-import { ApiAgendaDto, ApiAgendaPage, ApiDashboardDto, ApiEnvelope, ApiUnitDto } from './apiTypes';
+import {
+  ApiAgendaDto,
+  ApiAgendaPage,
+  ApiAttendanceDto,
+  ApiDashboardDto,
+  ApiEnvelope,
+  ApiReportConfig,
+  ApiUnitDto,
+} from './apiTypes';
 import { userApi } from './userApi';
 import { requireApiBaseUrl, UPLOAD_TIMEOUT_MS } from '../../core/config/apiConfig';
 
@@ -35,6 +43,35 @@ export interface UpdateMinutesDto {
   kesimpulan?: string | null;
   photos?: UploadFileRef[];
   captions?: string[];
+  existing_captions?: Record<string, string>;
+  has_document_config?: boolean;
+  report_config?: ApiReportConfig;
+  expectedUpdatedAt?: string | null;
+  forceOverwrite?: boolean;
+}
+export interface NotulenWorkstationDto {
+  agenda: ApiAgendaDto;
+  notulensi_raw: string | null;
+  kesimpulan_raw: string | null;
+  report_config: ApiReportConfig;
+  documentations: Array<{
+    id: number;
+    agenda_id?: number;
+    url?: string;
+    file_url?: string;
+    caption?: string | null;
+    sort_order?: number;
+    created_at?: string | null;
+    updated_at?: string | null;
+  }>;
+  attendances: ApiAttendanceDto[];
+}
+export interface InlineImageUploadResult {
+  url: string;
+  path: string;
+  alt?: string | null;
+  width?: number;
+  height?: number;
 }
 function queryString(values: Record<string, string | number | undefined>) {
   const params = new URLSearchParams();
@@ -188,22 +225,103 @@ export const agendaApi = {
       { user_ids: userIds },
     ),
   detail: (id: string) => apiClient.get<ApiEnvelope<ApiAgendaDto>>(`/agendas/${encodeURIComponent(id)}`),
+  getNotulen: (id: string | number) =>
+    apiClient.get<ApiEnvelope<NotulenWorkstationDto>>(`/agendas/${encodeURIComponent(id)}/notulen`),
+  uploadNotulenInlineImage: (id: string | number, image: UploadFileRef, alt?: string) => {
+    const form = new FormData();
+    form.append('image', createFormDataFilePart(image) as unknown as Blob);
+    if (alt && alt.trim()) {
+      form.append('alt', alt.trim());
+    }
+    return apiClient.post<ApiEnvelope<InlineImageUploadResult>>(
+      `/agendas/${encodeURIComponent(id)}/notulen-images`,
+      form,
+      { timeoutMs: UPLOAD_TIMEOUT_MS },
+    );
+  },
+  previewNotulenHtml: (
+    id: string | number,
+    payload: {
+      notulensi?: string | null;
+      kesimpulan?: string | null;
+      report_config?: ApiReportConfig;
+    },
+  ) =>
+    apiClient.post<ApiEnvelope<{ html: string }>>(
+      `/agendas/${encodeURIComponent(id)}/notulen/preview-html`,
+      payload,
+    ),
+  uploadDocumentation: (id: string | number, photos: UploadFileRef[], captions?: string[]) => {
+    const form = new FormData();
+    photos.forEach((photo) => {
+      form.append('photos[]', createFormDataFilePart(photo) as unknown as Blob);
+    });
+    captions?.forEach((caption) => form.append('captions[]', caption));
+    return apiClient.post<ApiEnvelope<ApiAgendaDto>>(
+      `/agendas/${encodeURIComponent(id)}/documentations`,
+      form,
+      { timeoutMs: UPLOAD_TIMEOUT_MS },
+    );
+  },
+  deleteDocumentation: (id: string | number, documentationId: string | number) =>
+    apiClient.delete<ApiEnvelope<never>>(
+      `/agendas/${encodeURIComponent(id)}/documentations/${encodeURIComponent(documentationId)}`,
+    ),
   updateMinutes: (id: string, data: UpdateMinutesDto) => {
+    const conflictHeaders: Record<string, string> = {};
+    if (data.expectedUpdatedAt) {
+      conflictHeaders['X-Expected-Updated-At'] = data.expectedUpdatedAt;
+    }
+    if (data.forceOverwrite) {
+      conflictHeaders['X-Force-Overwrite'] = '1';
+    }
+
     if (data.photos && data.photos.length > 0) {
       const form = new FormData();
       form.append('_method', 'PUT');
       if (data.notulensi !== undefined && data.notulensi !== null) form.append('notulensi', data.notulensi);
       if (data.kesimpulan !== undefined && data.kesimpulan !== null) form.append('kesimpulan', data.kesimpulan);
+      if (data.has_document_config) form.append('has_document_config', '1');
+      if (data.report_config) {
+        Object.entries(data.report_config).forEach(([key, val]) => {
+          if (val === undefined || key === 'reset_custom_logo' || key === 'custom_logo') return;
+          if (val === null) {
+            form.append(key, '');
+            return;
+          }
+          form.append(key, typeof val === 'boolean' ? (val ? '1' : '0') : String(val));
+        });
+      }
+      if (data.existing_captions) {
+        Object.entries(data.existing_captions).forEach(([docId, caption]) => {
+          form.append(`existing_captions[${docId}]`, caption ?? '');
+        });
+      }
       data.photos.forEach((photo) => {
         form.append('photos[]', createFormDataFilePart(photo) as unknown as Blob);
       });
       data.captions?.forEach((caption) => form.append('captions[]', caption));
       return apiClient.post<ApiEnvelope<ApiAgendaDto>>(`/agendas/${encodeURIComponent(id)}/notulen`, form, {
-        headers: { 'X-HTTP-Method-Override': 'PUT' },
+        headers: { 'X-HTTP-Method-Override': 'PUT', ...conflictHeaders },
         timeoutMs: UPLOAD_TIMEOUT_MS,
       });
     }
-    return apiClient.put<ApiEnvelope<ApiAgendaDto>>(`/agendas/${encodeURIComponent(id)}/notulen`, data);
+
+    const jsonPayload: Record<string, unknown> = {};
+    if (data.notulensi !== undefined) jsonPayload.notulensi = data.notulensi;
+    if (data.kesimpulan !== undefined) jsonPayload.kesimpulan = data.kesimpulan;
+    if (data.existing_captions) jsonPayload.existing_captions = data.existing_captions;
+    if (data.has_document_config) jsonPayload.has_document_config = true;
+    if (data.report_config) {
+      Object.entries(data.report_config).forEach(([key, val]) => {
+        if (val !== undefined && key !== 'reset_custom_logo' && key !== 'custom_logo') {
+          jsonPayload[key] = val;
+        }
+      });
+    }
+    return apiClient.put<ApiEnvelope<ApiAgendaDto>>(`/agendas/${encodeURIComponent(id)}/notulen`, jsonPayload, {
+      headers: conflictHeaders,
+    });
   },
   uploadSuratEdaran: async (
     id: string | number,
